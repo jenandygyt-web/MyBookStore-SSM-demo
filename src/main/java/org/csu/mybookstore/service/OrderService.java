@@ -26,7 +26,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
- * 订单服务：下单、支付、取消、列表与详情。
+ * 订单服务：下单、取消、列表与详情。
  * - 下单/取消都是多表写操作，整体一个事务，任一步失败全部回滚（不手写补偿代码）；
  * - 扣库存走 OrderMapper 的原子 UPDATE（条件扣减），不采用"先查再改"；
  * - 金额全程 BigDecimal；订单明细用快照字段，下单后商品改名/改价不影响历史订单。
@@ -154,35 +154,6 @@ public class OrderService {
     }
 
     /**
-     * 模拟支付：仅本人、仅 PENDING_PAYMENT 状态可支付。
-     * 条件 UPDATE 返回 0 时提示状态已变更，防止并发或重复点击造成二次支付；
-     * 支付单号带唯一键，撞键说明随机数重复，提示重试即可。
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void pay(Long userId, Long orderId) {
-        Order order = orderMapper.selectOne(new LambdaQueryWrapper<Order>()
-                .eq(Order::getId, orderId)
-                .eq(Order::getUserId, userId));
-        if (order == null) {
-            throw new NoSuchElementException("订单不存在");
-        }
-        if (!OrderStatus.isPayable(order.getStatus())) {
-            throw new IllegalArgumentException(OrderStatus.CANCELLED.equals(order.getStatus())
-                    ? "订单已取消，无法支付"
-                    : "该订单已支付，请勿重复支付");
-        }
-        int updated;
-        try {
-            updated = orderMapper.markPaid(orderId, userId, generatePaymentNo(), LocalDateTime.now());
-        } catch (DuplicateKeyException e) {
-            throw new IllegalArgumentException("支付失败，请稍后重试");
-        }
-        if (updated != 1) {
-            throw new IllegalArgumentException("订单状态已变更，请刷新后重试");
-        }
-    }
-
-    /**
      * 分页查询当前用户的订单，created_at 与 id 双降序保证分页稳定。
      * status 为 null / all / 非法值时一律不加状态条件（按「全部」处理），防止手改 URL 报错。
      */
@@ -272,16 +243,10 @@ public class OrderService {
         };
     }
 
-    /** 订单号：MB + yyyyMMddHHmmssSSS + 3 位随机数，共 23 位，小于 order_no 的 40 长度。 */
+    /** 订单号：MB + yyyyMMddHHmmssSSS + 3 位随机数，共 22 位，小于 order_no 的 40 长度。 */
     private static String generateOrderNo() {
         String timestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS").format(LocalDateTime.now());
         return "MB" + timestamp + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
-    }
-
-    /** 支付单号：PAY + yyyyMMddHHmmssSSS + 3 位随机数，共 23 位，小于 payment_no 的 40 长度。 */
-    private static String generatePaymentNo() {
-        String timestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS").format(LocalDateTime.now());
-        return "PAY" + timestamp + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
     }
 
 }

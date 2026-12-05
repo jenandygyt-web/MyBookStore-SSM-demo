@@ -15,7 +15,7 @@
       <b th:text="${order.orderNo}">MB20261204001</b>
     </nav>
 
-    <div th:if="${msg != null}" style="margin-top: 18px;">
+    <div th:if="${created and msg != null}" style="margin-top: 18px;">
       <p class="cart-note" style="color:#2e7d32" th:text="${msg}">下单成功，请尽快完成支付</p>
     </div>
     <div th:if="${error}" style="margin-top: 18px;">
@@ -64,6 +64,7 @@
         <h3>支付方式</h3>
         <p th:if="${order.paymentMethod == null}">待支付</p>
         <p th:if="${order.paymentMethod != null}" th:text="${order.paymentMethod}">MOCK</p>
+        <p style="font-size:12px;color:var(--muted);" th:if="${order.paymentMethod == null}">支付功能将在 M5 接入</p>
         <p style="font-size:12px;color:var(--muted);" th:if="${order.paymentMethod != null}"
            th:text="'支付时间 ' + ${#temporals.format(order.paidAt,'yyyy-MM-dd HH:mm')}">支付时间 2026-12-04 10:30</p>
       </div>
@@ -116,10 +117,6 @@
 
     <div class="order-actions--bottom">
       <a class="btn btn--ghost" th:href="@{/orders}">返回订单列表</a>
-      <form method="post" th:action="@{/orders/{id}/pay(id=${order.id})}"
-            th:if="${order.status == 'PENDING_PAYMENT'}">
-        <button type="submit" class="btn btn--accent">立即支付</button>
-      </form>
       <form method="post" th:action="@{/orders/{id}/cancel(id=${order.id})}" th:if="${order.canCancel}"
             onsubmit="return confirm('确定取消这笔订单吗？取消后库存将恢复。')">
         <button type="submit" class="btn btn--ghost">取消订单</button>

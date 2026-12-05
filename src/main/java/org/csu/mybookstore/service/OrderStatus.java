@@ -4,8 +4,7 @@ import java.util.Set;
 
 /**
  * 订单状态常量与展示工具：状态值必须与数据库 order_check_3 CHECK 约束完全一致。
- * PENDING_PAYMENT / CANCELLED 由下单与取消产生，PAID 由模拟支付写入，
- * SHIPPED / COMPLETED 由管理员后台写入。
+ * M4 只产生 PENDING_PAYMENT 与 CANCELLED，PAID 留给 M5 模拟支付、SHIPPED/COMPLETED 留给 M6。
  */
 public final class OrderStatus {
 
@@ -44,11 +43,6 @@ public final class OrderStatus {
 
     /** 只有待支付订单可以取消。 */
     public static boolean isCancelable(String status) {
-        return PENDING_PAYMENT.equals(status);
-    }
-
-    /** 只有待支付订单可以发起模拟支付。 */
-    public static boolean isPayable(String status) {
         return PENDING_PAYMENT.equals(status);
     }
 
