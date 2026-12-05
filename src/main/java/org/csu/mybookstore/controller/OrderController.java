@@ -192,6 +192,24 @@ public class OrderController {
         return "redirect:/orders/" + id;
     }
 
+    /** 模拟支付：成功回详情页并提示；重复支付/已取消等失败同样回详情页提示原因。 */
+    @PostMapping("/orders/{id}/pay")
+    public String pay(@PathVariable("id") Long id, HttpSession session, RedirectAttributes ra) {
+        Long userId = currentUserId(session);
+        if (userId == null) {
+            return "redirect:/login";
+        }
+        try {
+            orderService.pay(userId, id);
+            ra.addFlashAttribute("msg", "支付成功，订单将尽快发货");
+        } catch (NoSuchElementException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/orders/" + id;
+    }
+
     /** 读取 Session 中的当前用户，未登录返回 null。 */
     private Long currentUserId(HttpSession session) {
         SessionUser user = (SessionUser) session.getAttribute(SessionUser.SESSION_KEY);

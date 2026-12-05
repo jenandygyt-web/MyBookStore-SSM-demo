@@ -48,4 +48,19 @@ public interface OrderMapper extends BaseMapper<Order> {
                         @Param("userId") Long userId,
                         @Param("cancelledAt") LocalDateTime cancelledAt);
 
+    /**
+     * 条件支付：仅允许本人把 PENDING_PAYMENT 状态的订单改为 PAID。
+     * 同时写入支付方式、支付单号与支付时间，满足「PAID 时支付字段必须齐全且 payment_method = MOCK」的 CHECK 约束；
+     * 影响行数为 0 表示订单已支付或已取消，调用方据此拒绝重复写入。
+     */
+    @Update("""
+            UPDATE `order`
+            SET status = 'PAID', payment_method = 'MOCK', payment_no = #{paymentNo}, paid_at = #{paidAt}
+            WHERE id = #{orderId} AND user_id = #{userId} AND status = 'PENDING_PAYMENT'
+            """)
+    int markPaid(@Param("orderId") Long orderId,
+                 @Param("userId") Long userId,
+                 @Param("paymentNo") String paymentNo,
+                 @Param("paidAt") LocalDateTime paidAt);
+
 }
