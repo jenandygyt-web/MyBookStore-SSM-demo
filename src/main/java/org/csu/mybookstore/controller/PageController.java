@@ -1,11 +1,12 @@
 package org.csu.mybookstore.controller;
 
 import jakarta.servlet.http.HttpSession;
+import org.csu.mybookstore.dto.BookView;
+import org.csu.mybookstore.dto.CategoryView;
 import org.csu.mybookstore.dto.SessionUser;
-import org.csu.mybookstore.entity.DemoBook;
-import org.csu.mybookstore.entity.DemoCatalog;
-import org.csu.mybookstore.entity.DemoCategory;
 import org.csu.mybookstore.service.CartService;
+import org.csu.mybookstore.service.CategoryService;
+import org.csu.mybookstore.service.ProductService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,27 +16,30 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 页面控制器：负责把演示数据装进 Model，再交给 Thymeleaf 渲染。
- * 只做视图编排，不写业务规则；数据暂由 DemoCatalog 提供，后续换成 Service 即可。
- * 账户相关路由（登录/注册/资料/改密）由 AccountController 负责，购物车由 CartController 负责。
+ * 页面控制器：负责图书列表与图书详情的视图编排。
+ * 数据全部来自数据库（category / product 表，只取 on_sale = 1），
+ * 过滤、排序与数量限制由 Service 决定，本类只做参数透传与视图跳转。
+ * 账户相关路由由 AccountController 负责，购物车由 CartController 负责，订单由 OrderController 负责。
  */
 @Controller
 public class PageController {
 
-    private final DemoCatalog catalog;
+    /** 详情页相关推荐条数 */
+    private static final int RELATED_LIMIT = 4;
+
+    private final CategoryService categoryService;
+
+    private final ProductService productService;
 
     private final CartService cartService;
 
-    public PageController(DemoCatalog catalog, CartService cartService) {
-        this.catalog = catalog;
+    public PageController(CategoryService categoryService, ProductService productService, CartService cartService) {
+        this.categoryService = categoryService;
+        this.productService = productService;
         this.cartService = cartService;
     }
 
@@ -51,18 +55,13 @@ public class PageController {
         return cartService.count(su == null ? null : su.id());
     }
 
-    @ModelAttribute("categories")
-    public List<DemoCategory> categories() {
-        return catalog.categories();
-    }
-
     /** 首页（登录后回跳地址）：统一交给 /main，复用 ProductController 装配的首页数据。 */
     @GetMapping({"/home", "/Main.html"})
     public String home() {
         return "redirect:/main";
     }
 
-    /** 图书列表：支持分类、关键词、价格区间与排序。 */
+    /** 图书列表：支持分类、关键词、价格区间与排序，全部下推到 SQL。 */
     @GetMapping({"/category", "/Category.html"})
     public String category(
             @RequestParam(value = "c", required = false) String c,
@@ -71,67 +70,34 @@ public class PageController {
             @RequestParam(value = "sort", defaultValue = "default") String sort,
             Model model) {
 
-        List<DemoBook> list = new ArrayList<>(catalog.books());
-
-        if (c != null && !c.isBlank() && !"all".equals(c)) {
-            list.removeIf(b -> !b.getCategoryCode().equals(c));
-        }
-        if (q != null && !q.isBlank()) {
-            String keyword = q.trim();
-            list.removeIf(b -> !contains(b.getTitle(), keyword)
-                    && !contains(b.getAuthor(), keyword)
-                    && !contains(b.getPublisher(), keyword));
-        }
-        if (p != null && !p.isBlank()) {
-            switch (p) {
-                case "under50" -> list.removeIf(b -> b.getPrice().compareTo(BigDecimal.valueOf(50)) >= 0);
-                case "50to100" -> list.removeIf(b -> b.getPrice().compareTo(BigDecimal.valueOf(50)) < 0
-                        || b.getPrice().compareTo(BigDecimal.valueOf(100)) > 0);
-                case "over100" -> list.removeIf(b -> b.getPrice().compareTo(BigDecimal.valueOf(100)) <= 0);
-                default -> { }
-            }
-        }
-        switch (sort) {
-            case "price-asc" -> list.sort(Comparator.comparing(DemoBook::getPrice));
-            case "price-desc" -> list.sort(Comparator.comparing(DemoBook::getPrice).reversed());
-            case "rating" -> list.sort(Comparator.comparing(DemoBook::getRating).reversed());
-            case "sales" -> list.sort(Comparator.comparing(DemoBook::getSales).reversed());
-            default -> { }
-        }
-
-        DemoCategory activeCategory = catalog.categories().stream()
-                .filter(cat -> cat.getCode().equals(c))
-                .findFirst()
+        List<BookView> books = productService.search(c, q, p, sort);
+        Map<String, Long> counts = productService.countByCategoryCode();
+        CategoryView activeCategory = categoryService.findByCode(c)
+                .map(CategoryView::of)
                 .orElse(null);
 
-        Map<String, Long> counts = new HashMap<>();
-        counts.put("all", (long) catalog.books().size());
-        catalog.categories().forEach(cat -> counts.put(cat.getCode(), catalog.countOf(cat.getCode())));
-
         model.addAttribute("categoryCounts", counts);
-        model.addAttribute("books", list);
-        model.addAttribute("total", list.size());
+        model.addAttribute("categories", categoryService.listTopCategories());
+        model.addAttribute("books", books);
+        model.addAttribute("total", books.size());
         model.addAttribute("activeCategory", activeCategory);
+        model.addAttribute("activeCode", c == null ? "all" : c);
         model.addAttribute("keyword", q == null ? "" : q);
         model.addAttribute("price", p == null ? "" : p);
         model.addAttribute("sort", sort);
         return "category";
     }
 
-    /** 图书详情。 */
+    /** 图书详情：按 sku 查上架商品，查不到按 404 处理。 */
     @GetMapping({"/product/{sku}", "/Product.html"})
     public String product(@PathVariable(value = "sku", required = false) String sku, Model model) {
         if (sku == null || sku.isBlank()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "缺少图书编号");
         }
-        DemoBook book = catalog.find(sku)
+        BookView book = productService.findBySku(sku)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "没有找到这本书：" + sku));
         model.addAttribute("book", book);
-        model.addAttribute("related", catalog.related(book, 4));
+        model.addAttribute("related", productService.related(book, RELATED_LIMIT));
         return "product";
-    }
-
-    private boolean contains(String text, String keyword) {
-        return text != null && text.toLowerCase().contains(keyword.toLowerCase());
     }
 }

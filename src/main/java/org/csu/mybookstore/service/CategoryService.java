@@ -2,12 +2,15 @@ package org.csu.mybookstore.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.csu.mybookstore.dto.CategoryNavigation;
+import org.csu.mybookstore.dto.CategoryView;
 import org.csu.mybookstore.entity.Category;
 import org.csu.mybookstore.mapper.CategoryMapper;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -56,4 +59,38 @@ public class CategoryService {
         return new CategoryNavigation.Item(category.getId(), category.getCode(), category.getName());
     }
 
+    /**
+     * 首页分类导航条：取一级分类（parent_id 为空）转成展示视图。
+     * 排序沿用 sort_order、id 升序，与分类导航保持同一口径。
+     */
+    public List<CategoryView> listTopCategories() {
+        LambdaQueryWrapper<Category> wrapper = new LambdaQueryWrapper<>();
+        wrapper.isNull(Category::getParentId)
+                .orderByAsc(Category::getSortOrder)
+                .orderByAsc(Category::getId);
+        return categoryMapper.selectList(wrapper).stream().map(CategoryView::of).toList();
+    }
+
+    /**
+     * 分类 id -> 分类，供商品装配 categoryCode / categoryName 时批量取用，避免逐条查库。
+     */
+    public Map<Long, Category> mapByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        LambdaQueryWrapper<Category> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(Category::getId, ids);
+        return categoryMapper.selectList(wrapper).stream()
+                .collect(Collectors.toMap(Category::getId, category -> category, (a, b) -> a));
+    }
+
+    /** 按 code 查一级分类，找不到返回空；供分类页判定当前分类。 */
+    public Optional<Category> findByCode(String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        LambdaQueryWrapper<Category> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Category::getCode, code);
+        return categoryMapper.selectList(wrapper).stream().findFirst();
+    }
 }

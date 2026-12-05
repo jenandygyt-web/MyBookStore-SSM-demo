@@ -62,8 +62,8 @@ class CategoryProductMapperIntegrationTest {
         assertThat(product.getSku()).isEqualTo("BK-001");
         assertThat(product.getName()).isEqualTo("活着");
         assertThat(product.getCategoryId()).isEqualTo(CATEGORY_ID);
-        // 种子未指定封面，应取建表默认值
-        assertThat(product.getCoverImage()).isEqualTo("images/logo.png");
+        // 种子数据的封面指向 static/images/books/<sku>/cover.jpg
+        assertThat(product.getCoverImage()).isEqualTo("images/books/BK-001/cover.jpg");
         // DECIMAL(10,2) 应保留两位小数精度，而不是 double 近似值
         assertThat(product.getPrice()).isEqualByComparingTo(new BigDecimal("28.00"));
         assertThat(product.getPrice().scale()).isEqualTo(2);

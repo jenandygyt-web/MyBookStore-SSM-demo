@@ -40,6 +40,10 @@ class ProductServiceTest {
     @Mock
     private ProductMapper productMapper;
 
+    /** 首页装配 BookView 时会用分类信息补齐 categoryName，本类只验证商品侧查询，这里给空实现 */
+    @Mock
+    private CategoryService categoryService;
+
     private ProductService productService;
 
     /**
@@ -57,7 +61,7 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        productService = new ProductService(productMapper);
+        productService = new ProductService(productMapper, categoryService);
     }
 
     @Test

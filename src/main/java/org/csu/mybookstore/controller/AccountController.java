@@ -8,10 +8,11 @@ import org.csu.mybookstore.dto.ProfileForm;
 import org.csu.mybookstore.dto.RegisterForm;
 import org.csu.mybookstore.dto.SessionUser;
 import org.csu.mybookstore.dto.UserProfileView;
-import org.csu.mybookstore.entity.DemoCatalog;
-import org.csu.mybookstore.entity.DemoCategory;
 import org.csu.mybookstore.entity.User;
 import org.csu.mybookstore.service.AuthService;
+import org.csu.mybookstore.service.CartService;
+import org.csu.mybookstore.service.CategoryService;
+import org.csu.mybookstore.service.ProductService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -30,12 +31,23 @@ import java.util.List;
 @Controller
 public class AccountController {
 
-    private final AuthService authService;
-    private final DemoCatalog catalog;
+    /** 登录页右侧书封堆叠取推荐位条数 */
+    private static final int LOGIN_PICK_LIMIT = 3;
 
-    public AccountController(AuthService authService, DemoCatalog catalog) {
+    private final AuthService authService;
+
+    private final ProductService productService;
+
+    private final CategoryService categoryService;
+
+    private final CartService cartService;
+
+    public AccountController(AuthService authService, ProductService productService,
+                             CategoryService categoryService, CartService cartService) {
         this.authService = authService;
-        this.catalog = catalog;
+        this.productService = productService;
+        this.categoryService = categoryService;
+        this.cartService = cartService;
     }
 
     @ModelAttribute("year")
@@ -43,19 +55,16 @@ public class AccountController {
         return java.time.Year.now().getValue();
     }
 
+    /** 顶部角标：与 PageController 同一口径，未登录为 0 */
     @ModelAttribute("cartCount")
-    public int cartCount() {
-        return catalog.cartCount();
-    }
-
-    @ModelAttribute("categories")
-    public List<DemoCategory> categories() {
-        return catalog.categories();
+    public int cartCount(HttpSession session) {
+        SessionUser su = (SessionUser) session.getAttribute(SessionUser.SESSION_KEY);
+        return cartService.count(su == null ? null : su.id());
     }
 
     @GetMapping({"/login", "/SignonForm.html"})
     public String loginPage(@RequestParam(value = "redirect", required = false) String redirect, Model model) {
-        model.addAttribute("picks", catalog.editorsPicks());
+        model.addAttribute("picks", productService.listBySortOrder(LOGIN_PICK_LIMIT));
         model.addAttribute("redirect", redirect == null ? "" : redirect);
         return "login";
     }
@@ -154,7 +163,7 @@ public class AccountController {
     }
 
     private String loginError(Model model, String message, String redirect, boolean showRegister) {
-        model.addAttribute("picks", catalog.editorsPicks());
+        model.addAttribute("picks", productService.listBySortOrder(LOGIN_PICK_LIMIT));
         model.addAttribute(showRegister ? "registerError" : "loginError", message);
         model.addAttribute("redirect", redirect == null ? "" : redirect);
         if (showRegister) {

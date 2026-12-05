@@ -99,11 +99,17 @@
 </footer>
 
 <!-- ===== 书封片段 ===== -->
+<!-- 书封片段：有真实封面图时显示图片，缺图时回退到 CSS 绘制书脊（.cover--*）。
+     两条分支共用 .cover 容器尺寸，列表与详情页版式不会因为有没有图而跳动。 -->
 <span th:fragment="cover(book)" class="cover" th:classappend="' cover--' + ${book.tone}">
-  <span class="cover__cat" th:text="${book.categoryName}">文学小说</span>
-  <span class="cover__title" th:text="${book.title}">活着</span>
-  <span class="cover__author" th:text="${book.author}">余华</span>
-  <span class="cover__mark">MYBOOKSTORE</span>
+  <img th:if="${book.hasCover()}" class="cover__img" th:src="@{/images/books/{sku}/cover.jpg(sku=${book.sku})}"
+       th:alt="${book.title} + ' 封面'" loading="lazy">
+  <th:block th:unless="${book.hasCover()}">
+    <span class="cover__cat" th:text="${book.categoryName}">文学小说</span>
+    <span class="cover__title" th:text="${book.title}">活着</span>
+    <span class="cover__author" th:text="${book.author}">余华</span>
+    <span class="cover__mark">MYBOOKSTORE</span>
+  </th:block>
 </span>
 
 
