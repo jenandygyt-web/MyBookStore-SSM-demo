@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="adminHead(title)">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title th:text="${title} + ' · MyBookStore 管理后台'">MyBookStore 管理后台</title>
+  <link rel="stylesheet" th:href="@{/css/admin.css}">
+</head>
+<body>
+
+<!--
+  后台骨架片段：顶部条 + 左侧菜单 + 主内容插槽。
+  页面用法（所有 admin 页面保持一致）：
+    <head th:replace="~{admin/fragments/layout :: adminHead('分类管理')}">
+    <div th:replace="~{admin/fragments/layout :: adminShell('categories')}">
+      <div id="admin-content">……页面内容……</div>
+    </div>
+  其中 #admin-content 由 fragment 内 ~{::#admin-content} 解析：Thymeleaf 对调用模板
+  求值该选择器，因此页面内容能进入插槽，布局结构不复制到每个页面。
+-->
+<div th:fragment="adminShell(active)" class="admin">
+  <aside class="admin-side">
+    <a class="admin-side__brand" th:href="@{/admin}">
+      <span class="admin-side__mark">MB</span>
+      <span class="admin-side__text"><b>MyBookStore</b><small>管理后台</small></span>
+    </a>
+    <nav class="admin-nav">
+      <a th:classappend="${active == 'dashboard'} ? 'is-active'" th:href="@{/admin}">看板</a>
+      <a th:classappend="${active == 'categories'} ? 'is-active'" th:href="@{/admin/categories}">分类</a>
+      <a th:classappend="${active == 'products'} ? 'is-active'" th:href="@{/admin/products}">商品</a>
+      <a th:classappend="${active == 'orders'} ? 'is-active'" th:href="@{/admin/orders}">订单</a>
+      <a th:classappend="${active == 'users'} ? 'is-active'" th:href="@{/admin/users}">用户</a>
+    </nav>
+    <div class="admin-side__foot">
+      <a th:href="@{/main}">返回前台</a>
+      <a th:href="@{/logout}">退出登录</a>
+    </div>
+  </aside>
+
+  <div class="admin-body">
+    <header class="admin-top">
+      <span class="admin-top__name">管理后台</span>
+      <!-- 右上角登录人：Session 由 AdminInterceptor 保证存在 -->
+      <div class="admin-top__user" th:if="${session.loginUser != null}">
+        <span class="admin-badge admin-badge--danger">管理员</span>
+        <span class="admin-top__who" th:text="${session.loginUser.displayName}">管理员</span>
+      </div>
+    </header>
+    <main class="admin-main">
+      <div th:replace="~{::#admin-content}"></div>
+    </main>
+  </div>
+</div>
+
+<!-- 页脚片段：与前台 footer 一样被各页面 replace，保证 5 个后台页底部一致 -->
+<footer th:fragment="adminFoot" class="admin-foot">
+  <span>MyBookStore 墨卷书城 · 课程演示项目</span>
+  <span>Spring Boot · MyBatis-Plus · Thymeleaf</span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('订单管理')}">
+  <title>订单管理 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('orders')}">
+  <div id="admin-content">
+
+    <!-- 页头 -->
+    <div class="admin-page-head">
+      <div>
+        <h1>订单管理</h1>
+        <p>共 <span th:text="${page.total}">0</span> 笔订单。</p>
+      </div>
+    </div>
+
+    <!-- flash 消息槽：PRG 回跳后展示（msg 成功 / error 失败） -->
+    <div class="admin-flash admin-flash--ok" th:if="${msg}" th:text="${msg}">操作成功</div>
+    <div class="admin-flash admin-flash--danger" th:if="${error}" th:text="${error}">操作失败</div>
+
+    <!-- dev 环境提示：M5 模拟支付尚未实现，库中不会有 PAID 订单，发货/完成无法真实演示 -->
+    <div class="admin-flash admin-flash--danger" th:if="${m5Notice}">
+      提示：M5 模拟支付尚未实现，当前环境不会产生「待发货」订单，发货与确认完成暂无法真实演示。
+    </div>
+
+    <!-- 筛选区：GET 提交，选中值保持 -->
+    <form class="admin-filter" method="get" th:action="@{/admin/orders}">
+      <label>
+        关键词
+        <input type="text" name="keyword" th:value="${keyword}" placeholder="订单号 / 收货人 / 手机号">
+      </label>
+      <label>
+        状态
+        <select name="status">
+          <option th:each="tab : ${statusTabs}" th:value="${tab.get('key')}"
+                  th:selected="${statusFilter == tab.get('key')}"
+                  th:text="${tab.get('text')}">全部</option>
+        </select>
+      </label>
+      <button type="submit" class="admin-btn admin-btn--ghost">筛选</button>
+      <a class="admin-btn admin-btn--ghost" th:href="@{/admin/orders}">重置</a>
+    </form>
+
+    <!-- 列表 -->
+    <div class="admin-card" th:if="${!#lists.isEmpty(page.records)}">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>ID</th>
+            <th>订单号</th>
+            <th>下单人</th>
+            <th>金额</th>
+            <th>状态</th>
+            <th>下单时间</th>
+            <th>操作</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="o : ${page.records}">
+            <td th:text="${o.id}">1</td>
+            <td>
+              <a th:href="@{/admin/orders/{id}(id=${o.id})}" th:text="${o.orderNo}">MB20261208...</a>
+            </td>
+            <td th:text="${users.get(o.userId)?.username} ?: '—'">booklover</td>
+            <td class="num" th:text="'¥ ' + ${#numbers.formatDecimal(o.totalAmount, 1, 2)}">¥ 39.00</td>
+            <td>
+              <span class="admin-badge"
+                    th:classappend="${o.status == 'PENDING_PAYMENT'} ? 'admin-badge--warn'
+                        : (${o.status == 'PAID'} ? 'admin-badge--info'
+                        : (${o.status == 'SHIPPED'} ? 'admin-badge--violet'
+                        : (${o.status == 'COMPLETED'} ? 'admin-badge--ok' : 'admin-badge--muted')))"
+                    th:text="${T(org.csu.mybookstore.service.OrderStatus).textOf(o.status)}">待支付</span>
+            </td>
+            <td th:text="${#temporals.format(o.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:00</td>
+            <td class="row-actions">
+              <a class="admin-btn admin-btn--ghost admin-btn--sm"
+                 th:href="@{/admin/orders/{id}(id=${o.id})}">详情</a>
+              <!-- 发货：仅待发货（PAID） -->
+              <form th:if="${o.status == 'PAID'}" method="post"
+                    th:action="@{/admin/orders/{id}/ship(id=${o.id})}">
+                <input type="hidden" name="keyword" th:value="${keyword}">
+                <input type="hidden" name="status" th:value="${statusFilter}">
+                <input type="hidden" name="page" th:value="${page.current}">
+                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">发货</button>
+              </form>
+              <!-- 完成：仅已发货（SHIPPED） -->
+              <form th:if="${o.status == 'SHIPPED'}" method="post"
+                    th:action="@{/admin/orders/{id}/complete(id=${o.id})}">
+                <input type="hidden" name="keyword" th:value="${keyword}">
+                <input type="hidden" name="status" th:value="${statusFilter}">
+                <input type="hidden" name="page" th:value="${page.current}">
+                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm">完成</button>
+              </form>
+              <!-- 取消：仅待支付（PENDING_PAYMENT），Service 回补库存 -->
+              <form th:if="${o.status == 'PENDING_PAYMENT'}" method="post"
+                    th:action="@{/admin/orders/{id}/cancel(id=${o.id})}"
+                    th:onsubmit="'return confirm(\'确定取消该订单吗？库存将恢复。\')'">
+                <input type="hidden" name="keyword" th:value="${keyword}">
+                <input type="hidden" name="status" th:value="${statusFilter}">
+                <input type="hidden" name="page" th:value="${page.current}">
+                <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">取消</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="admin-empty" th:if="${#lists.isEmpty(page.records)}">没有符合条件的订单。</div>
+
+    <!-- 分页：保留筛选参数（blank 参数不拼接），current 高亮 -->
+    <nav class="admin-pager" th:if="${page.pages > 1}">
+      <a th:if="${page.current > 1}"
+         th:href="@{/admin/orders(keyword=${keyword.isEmpty() ? null : keyword},status=${statusFilter == 'all' ? null : statusFilter},page=${page.current - 1})}">上一页</a>
+      <th:block th:each="i : ${#numbers.sequence(1, page.pages)}">
+        <a th:if="${i != page.current}"
+           th:href="@{/admin/orders(keyword=${keyword.isEmpty() ? null : keyword},status=${statusFilter == 'all' ? null : statusFilter},page=${i})}"
+           th:text="${i}">2</a>
+        <a th:if="${i == page.current}" class="is-active" th:text="${i}">1</a>
+      </th:block>
+      <a th:if="${page.current < page.pages}"
+         th:href="@{/admin/orders(keyword=${keyword.isEmpty() ? null : keyword},status=${statusFilter == 'all' ? null : statusFilter},page=${page.current + 1})}">下一页</a>
+      <span class="admin-pager__total">共 <span th:text="${page.total}">0</span> 笔</span>
+    </nav>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

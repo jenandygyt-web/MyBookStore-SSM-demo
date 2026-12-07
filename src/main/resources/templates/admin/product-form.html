@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('商品表单')}">
+  <title>商品表单 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('products')}">
+  <div id="admin-content">
+
+    <!-- 页头：新增/编辑共用一个模板，靠 form.id 区分 -->
+    <div class="admin-page-head">
+      <div>
+        <h1 th:text="${form.id == null} ? '新增商品' : '编辑商品'">新增商品</h1>
+        <p th:text="${form.id == null}
+                    ? '商品必须挂在二级分类下；SKU 创建后不可修改。'
+                    : 'SKU 创建后不可修改；保存时校验乐观锁版本，冲突会提示刷新重试。'">商品必须挂在二级分类下。</p>
+      </div>
+      <a class="admin-btn admin-btn--ghost" th:href="@{/admin/products}">返回列表</a>
+    </div>
+
+    <!-- flash 消息槽：校验失败回跳后展示 -->
+    <div class="admin-flash admin-flash--ok" th:if="${msg}" th:text="${msg}">操作成功</div>
+    <div class="admin-flash admin-flash--danger" th:if="${error}" th:text="${error}">操作失败</div>
+
+    <!-- 没有二级分类时无法创建商品：提示 + 禁提交 -->
+    <div class="admin-flash admin-flash--danger" th:if="${secondLevelCount == 0}">
+      请先在「分类管理」中创建二级分类，商品必须挂在二级分类下。
+    </div>
+
+    <!-- 编辑旧商品：种子数据商品挂在一级分类下，提示保存前改选二级 -->
+    <div class="admin-flash admin-flash--danger"
+         th:if="${form.id != null && !currentIsSecondLevel}">
+      当前商品挂在「<span th:text="${currentCategoryName} ?: '未知'">文学小说</span>」一级分类下，
+      保存前请在下方改选二级分类。
+    </div>
+
+    <form class="admin-form" th:object="${form}" method="post"
+          th:action="${form.id == null} ? @{/admin/products} : @{/admin/products/{id}(id=${form.id})}">
+      <input type="hidden" th:if="${form.id != null}" th:field="*{id}">
+      <input type="hidden" th:if="${form.id != null}" th:field="*{version}">
+
+      <div class="admin-field">
+        <label for="sku">SKU <small>（3-40 位字母、数字或连字符；全局唯一，创建后不可改）</small></label>
+        <input type="text" id="sku" th:field="*{sku}" th:readonly="${form.id != null}"
+               placeholder="如 BK-101">
+      </div>
+
+      <div class="admin-field">
+        <label for="name">书名</label>
+        <input type="text" id="name" th:field="*{name}" placeholder="如 三体">
+      </div>
+
+      <div class="admin-field">
+        <label for="author">作者</label>
+        <input type="text" id="author" th:field="*{author}" placeholder="如 刘慈欣">
+      </div>
+
+      <div class="admin-field">
+        <label for="categoryId">分类 <small>（只能选择二级分类）</small></label>
+        <select id="categoryId" th:field="*{categoryId}">
+          <option value="">请选择二级分类</option>
+          <optgroup th:each="root : ${categoryTree}" th:label="${root.name}">
+            <option th:each="child : ${root.children}" th:value="${child.id}"
+                    th:text="${child.name}">近现代小说</option>
+          </optgroup>
+        </select>
+        <p class="admin-field__hint">一级分类只作分组展示，不可直接挂商品。</p>
+      </div>
+
+      <div class="admin-field">
+        <label for="price">价格 <small>（元）</small></label>
+        <input type="number" id="price" th:field="*{price}" min="0.01" step="0.01"
+               placeholder="如 39.00">
+      </div>
+
+      <div class="admin-field">
+        <label for="stock">库存</label>
+        <input type="number" id="stock" th:field="*{stock}" min="0" step="1" placeholder="如 100">
+      </div>
+
+      <div class="admin-field">
+        <label for="onSale">销售状态</label>
+        <select id="onSale" th:field="*{onSale}">
+          <option value="1">上架</option>
+          <option value="0">下架</option>
+        </select>
+      </div>
+
+      <div class="admin-field">
+        <label for="sortOrder">排序值 <small>（越小越靠前，前台精选按此排序）</small></label>
+        <input type="number" id="sortOrder" th:field="*{sortOrder}" min="0" step="1">
+      </div>
+
+      <div class="admin-field">
+        <label for="coverImage">封面图路径 <small>（留空使用默认占位图）</small></label>
+        <input type="text" id="coverImage" th:field="*{coverImage}"
+               placeholder="如 images/books/BK-101/cover.jpg">
+      </div>
+
+      <div class="admin-field">
+        <label for="description">简介</label>
+        <textarea id="description" th:field="*{description}" rows="6"
+                  placeholder="书籍简介，最多 5000 字"></textarea>
+      </div>
+
+      <div class="admin-form__actions">
+        <button type="submit" class="admin-btn admin-btn--primary"
+                th:disabled="${secondLevelCount == 0}"
+                th:text="${form.id == null} ? '创建商品' : '保存修改'">创建商品</button>
+        <a class="admin-btn admin-btn--ghost" th:href="@{/admin/products}">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

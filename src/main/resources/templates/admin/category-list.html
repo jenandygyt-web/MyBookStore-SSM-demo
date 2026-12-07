@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('分类管理')}">
+  <title>分类管理 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('categories')}">
+  <div id="admin-content">
+
+    <!-- 页头：标题 + 右侧主操作按钮 -->
+    <div class="admin-page-head">
+      <div>
+        <h1>分类管理</h1>
+        <p>两级分类结构：商品只能挂在二级分类下。</p>
+      </div>
+      <a class="admin-btn admin-btn--primary" th:href="@{/admin/categories/new}">新增分类</a>
+    </div>
+
+    <!-- flash 消息槽：PRG 回跳后展示（msg 成功 / error 失败） -->
+    <div class="admin-flash admin-flash--ok" th:if="${msg}" th:text="${msg}">操作成功</div>
+    <div class="admin-flash admin-flash--danger" th:if="${error}" th:text="${error}">操作失败</div>
+
+    <!-- 列表：一级行加粗，二级行缩进 + 「└」前缀 -->
+    <div class="admin-card" th:if="${!#lists.isEmpty(rows)}">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>ID</th>
+            <th>code</th>
+            <th>名称</th>
+            <th>父级</th>
+            <th>排序</th>
+            <th>商品数</th>
+            <th>操作</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="row : ${rows}">
+            <td th:text="${row.id}">1</td>
+            <td th:text="${row.code}">lit</td>
+            <td>
+              <span class="admin-name-cell" th:classappend="${!row.top} ? 'admin-name-cell--child'">
+                <span class="admin-tree-mark" th:if="${!row.top}">└</span>
+                <b th:if="${row.top}" th:text="${row.name}">文学小说</b>
+                <span th:unless="${row.top}" th:text="${row.name}">近现代小说</span>
+              </span>
+            </td>
+            <td th:text="${row.top} ? '—' : ${row.parentName}">—</td>
+            <td th:text="${row.sortOrder}">1</td>
+            <td th:text="${row.productCount}">15</td>
+            <td class="row-actions">
+              <a class="admin-btn admin-btn--ghost admin-btn--sm"
+                 th:href="@{/admin/categories/{id}/edit(id=${row.id})}">编辑</a>
+              <a class="admin-btn admin-btn--ghost admin-btn--sm" th:if="${row.top}"
+                 th:href="@{/admin/categories/new(parentId=${row.id})}">新增子分类</a>
+              <form method="post" th:action="@{/admin/categories/{id}/delete(id=${row.id})}"
+                    onsubmit="return confirm('确定删除该分类吗？')">
+                <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm">删除</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="admin-empty" th:if="${#lists.isEmpty(rows)}">还没有分类，点右上角「新增分类」创建第一个。</div>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

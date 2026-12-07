@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>403 · 无权限访问 MyBookStore 管理后台</title>
+  <link rel="stylesheet" th:href="@{/css/bookstore.css}">
+  <style>
+    /* 403 页是独立错误页，不依赖后台布局，样式少量内嵌、配色沿用全站变量，保持纸质书店风格 */
+    .forbidden {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--paper, #f6f1e6);
+      padding: 24px;
+    }
+    .forbidden__card {
+      max-width: 420px;
+      width: 100%;
+      background: var(--card, #fffdf8);
+      border: 1px solid var(--line, #e4dac8);
+      border-radius: 10px;
+      box-shadow: var(--shadow, 0 10px 30px rgba(27, 24, 19, .08));
+      padding: 40px 36px;
+      text-align: center;
+    }
+    .forbidden__code {
+      font-family: var(--serif, "Noto Serif SC", "Songti SC", serif);
+      font-size: 56px;
+      color: var(--accent, #9a3b2c);
+      margin: 0 0 12px;
+    }
+    .forbidden__title {
+      font-family: var(--serif, "Noto Serif SC", "Songti SC", serif);
+      font-size: 20px;
+      color: var(--ink, #1b1813);
+      margin: 0 0 10px;
+    }
+    .forbidden__text {
+      font-size: 14px;
+      line-height: 1.8;
+      color: var(--muted, #857b6c);
+      margin: 0 0 24px;
+    }
+    .forbidden__back {
+      display: inline-block;
+      padding: 10px 26px;
+      background: var(--accent, #9a3b2c);
+      color: #fffdf8;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    .forbidden__back:hover {
+      background: var(--accent-2, #7d2c20);
+    }
+  </style>
+</head>
+<body>
+<main class="forbidden">
+  <div class="forbidden__card">
+    <p class="forbidden__code">403</p>
+    <h1 class="forbidden__title">当前账号无管理员权限</h1>
+    <p class="forbidden__text">后台管理仅对管理员开放。如果你认为这是误判，请联系管理员开通权限，或退出后改用管理员账号登录。</p>
+    <a class="forbidden__back" th:href="@{/main}">返回前台首页</a>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('用户管理')}">
+  <title>用户管理 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('users')}">
+  <div id="admin-content">
+
+    <!-- 页头 -->
+    <div class="admin-page-head">
+      <div>
+        <h1>用户管理</h1>
+        <p>共 <span th:text="${page.total}">0</span> 个账号。禁用自己的账号与取消自己的管理员权限会被拒绝。</p>
+      </div>
+    </div>
+
+    <!-- flash 消息槽：PRG 回跳后展示（msg 成功 / error 失败） -->
+    <div class="admin-flash admin-flash--ok" th:if="${msg}" th:text="${msg}">操作成功</div>
+    <div class="admin-flash admin-flash--danger" th:if="${error}" th:text="${error}">操作失败</div>
+
+    <!-- 筛选区：GET 提交，选中值保持 -->
+    <form class="admin-filter" method="get" th:action="@{/admin/users}">
+      <label>
+        关键词
+        <input type="text" name="keyword" th:value="${keyword}" placeholder="登录名 / 昵称">
+      </label>
+      <button type="submit" class="admin-btn admin-btn--ghost">筛选</button>
+      <a class="admin-btn admin-btn--ghost" th:href="@{/admin/users}">重置</a>
+    </form>
+
+    <!-- 列表 -->
+    <div class="admin-card" th:if="${!#lists.isEmpty(page.records)}">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>ID</th>
+            <th>登录名</th>
+            <th>昵称</th>
+            <th>手机</th>
+            <th>邮箱</th>
+            <th>角色</th>
+            <th>状态</th>
+            <th>注册时间</th>
+            <th>操作</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="u : ${page.records}">
+            <td th:text="${u.id}">1</td>
+            <td>
+              <span th:text="${u.username}">admin</span>
+              <!-- 当前登录账号标记，模板据此禁用对自己的操作按钮 -->
+              <span class="admin-badge admin-badge--danger" th:if="${u.id == currentAdminId}">当前账号</span>
+            </td>
+            <td th:text="${u.displayName} ?: '—'">管理员</td>
+            <td th:text="${u.phone} ?: '—'">13800000000</td>
+            <td th:text="${u.email} ?: '—'">admin@example.com</td>
+            <td>
+              <span class="admin-badge admin-badge--danger" th:if="${u.isAdmin == 1}">管理员</span>
+              <span class="admin-badge admin-badge--muted" th:if="${u.isAdmin != 1}">普通用户</span>
+            </td>
+            <td>
+              <span class="admin-badge admin-badge--ok" th:if="${u.status == 1}">启用</span>
+              <span class="admin-badge admin-badge--muted" th:if="${u.status != 1}">禁用</span>
+            </td>
+            <td th:text="${#temporals.format(u.createAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:00</td>
+            <td class="row-actions">
+              <!-- 禁用/启用：隐藏字段回传当前值的相反；对自己禁用按钮（服务端同样有守卫） -->
+              <form method="post" th:action="@{/admin/users/{id}/status(id=${u.id})}">
+                <input type="hidden" name="enabled" th:value="${u.status == 1 ? 0 : 1}">
+                <input type="hidden" name="keyword" th:value="${keyword}">
+                <input type="hidden" name="page" th:value="${page.current}">
+                <button type="submit" class="admin-btn admin-btn--danger admin-btn--sm"
+                        th:if="${u.status == 1}" th:disabled="${u.id == currentAdminId}">禁用</button>
+                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm"
+                        th:if="${u.status != 1}">启用</button>
+              </form>
+              <!-- 管理员角色：隐藏字段回传当前值的相反；对自己禁用按钮 -->
+              <form method="post" th:action="@{/admin/users/{id}/role(id=${u.id})}">
+                <input type="hidden" name="admin" th:value="${u.isAdmin == 1 ? 0 : 1}">
+                <input type="hidden" name="keyword" th:value="${keyword}">
+                <input type="hidden" name="page" th:value="${page.current}">
+                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm"
+                        th:if="${u.isAdmin == 1}" th:disabled="${u.id == currentAdminId}">取消管理员</button>
+                <button type="submit" class="admin-btn admin-btn--ghost admin-btn--sm"
+                        th:if="${u.isAdmin != 1}">设为管理员</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="admin-empty" th:if="${#lists.isEmpty(page.records)}">没有符合条件的用户。</div>
+
+    <!-- 分页：保留筛选参数（blank 参数不拼接），current 高亮 -->
+    <nav class="admin-pager" th:if="${page.pages > 1}">
+      <a th:if="${page.current > 1}"
+         th:href="@{/admin/users(keyword=${keyword.isEmpty() ? null : keyword},page=${page.current - 1})}">上一页</a>
+      <th:block th:each="i : ${#numbers.sequence(1, page.pages)}">
+        <a th:if="${i != page.current}"
+           th:href="@{/admin/users(keyword=${keyword.isEmpty() ? null : keyword},page=${i})}"
+           th:text="${i}">2</a>
+        <a th:if="${i == page.current}" class="is-active" th:text="${i}">1</a>
+      </th:block>
+      <a th:if="${page.current < page.pages}"
+         th:href="@{/admin/users(keyword=${keyword.isEmpty() ? null : keyword},page=${page.current + 1})}">下一页</a>
+      <span class="admin-pager__total">共 <span th:text="${page.total}">0</span> 个</span>
+    </nav>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

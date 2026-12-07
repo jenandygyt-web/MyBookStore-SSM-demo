@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('订单详情')}">
+  <title>订单详情 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('orders')}">
+  <div id="admin-content">
+
+    <!-- 页头 -->
+    <div class="admin-page-head">
+      <div>
+        <h1>订单详情</h1>
+        <p th:text="${order.orderNo}">MB20261208...</p>
+      </div>
+      <a class="admin-btn admin-btn--ghost" th:href="@{/admin/orders}">返回列表</a>
+    </div>
+
+    <!-- flash 消息槽：PRG 回跳后展示 -->
+    <div class="admin-flash admin-flash--ok" th:if="${msg}" th:text="${msg}">操作成功</div>
+    <div class="admin-flash admin-flash--danger" th:if="${error}" th:text="${error}">操作失败</div>
+
+    <!-- dev 环境提示：M5 模拟支付尚未实现 -->
+    <div class="admin-flash admin-flash--danger" th:if="${m5Notice}">
+      提示：M5 模拟支付尚未实现，当前环境不会产生「待发货」订单，发货与确认完成暂无法真实演示。
+    </div>
+
+    <!-- 主信息 -->
+    <div class="admin-card">
+      <div class="admin-detail-grid">
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">状态</span>
+          <span class="admin-badge"
+                th:classappend="${order.status == 'PENDING_PAYMENT'} ? 'admin-badge--warn'
+                    : (${order.status == 'PAID'} ? 'admin-badge--info'
+                    : (${order.status == 'SHIPPED'} ? 'admin-badge--violet'
+                    : (${order.status == 'COMPLETED'} ? 'admin-badge--ok' : 'admin-badge--muted')))"
+                th:text="${order.statusText}">待支付</span>
+        </div>
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">下单人</span>
+          <span th:text="${buyerName}">booklover</span>
+        </div>
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">下单时间</span>
+          <span th:text="${#temporals.format(order.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:00</span>
+        </div>
+      </div>
+
+      <!-- 状态时间线：只显示非空节点 -->
+      <div class="admin-detail-grid">
+        <div class="admin-detail-cell" th:if="${order.paidAt != null}">
+          <span class="admin-detail-label">支付时间</span>
+          <span th:text="${#temporals.format(order.paidAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:05</span>
+        </div>
+        <div class="admin-detail-cell" th:if="${order.shippedAt != null}">
+          <span class="admin-detail-label">发货时间</span>
+          <span th:text="${#temporals.format(order.shippedAt, 'yyyy-MM-dd HH:mm')}">2026-12-09 09:00</span>
+        </div>
+        <div class="admin-detail-cell" th:if="${order.completedAt != null}">
+          <span class="admin-detail-label">完成时间</span>
+          <span th:text="${#temporals.format(order.completedAt, 'yyyy-MM-dd HH:mm')}">2026-12-12 18:00</span>
+        </div>
+        <div class="admin-detail-cell" th:if="${order.cancelledAt != null}">
+          <span class="admin-detail-label">取消时间</span>
+          <span th:text="${#temporals.format(order.cancelledAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:20</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 收货信息 -->
+    <div class="admin-card">
+      <h2 class="admin-card__title">收货信息</h2>
+      <div class="admin-detail-grid">
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">收货人</span>
+          <span th:text="${order.receiverName}">张三</span>
+        </div>
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">手机号</span>
+          <span th:text="${order.receiverPhone}">13800000000</span>
+        </div>
+        <div class="admin-detail-cell">
+          <span class="admin-detail-label">收货地址</span>
+          <span th:text="${order.receiverAddress}">某省某市某区某路 1 号</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 明细 -->
+    <div class="admin-card">
+      <h2 class="admin-card__title">商品明细</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>封面</th>
+            <th>SKU</th>
+            <th>书名</th>
+            <th>单价</th>
+            <th>数量</th>
+            <th>小计</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="item : ${order.items}">
+            <td>
+              <!-- 与商品列表同款缩略图：无真实封面时露出色块 -->
+              <span class="admin-cover" th:text="${item.productNameSnapshot}">
+                <img th:if="${item.coverImageSnapshot != null && !item.coverImageSnapshot.contains('logo.png')}"
+                     th:src="@{${item.coverImageSnapshot}}" th:alt="${item.productNameSnapshot}"
+                     onerror="this.remove()">
+              </span>
+            </td>
+            <td th:text="${item.skuSnapshot}">BK-001</td>
+            <td th:text="${item.productNameSnapshot}">三体</td>
+            <td class="num" th:text="'¥ ' + ${#numbers.formatDecimal(item.unitPrice, 1, 2)}">¥ 39.00</td>
+            <td th:text="${item.quantity}">1</td>
+            <td class="num" th:text="'¥ ' + ${#numbers.formatDecimal(item.lineAmount, 1, 2)}">¥ 39.00</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 金额汇总：小计现算、运费反解、合计来自订单 -->
+      <div class="admin-total">
+        <span>共 <span th:text="${order.itemCount}">1</span> 件 · 小计
+          ¥ <span th:text="${#numbers.formatDecimal(order.subtotal, 1, 2)}">39.00</span></span>
+        <span>运费 ¥ <span th:text="${#numbers.formatDecimal(order.shipping, 1, 2)}">6.00</span></span>
+        <b>合计 ¥ <span th:text="${#numbers.formatDecimal(order.totalAmount, 1, 2)}">45.00</span></b>
+      </div>
+    </div>
+
+    <!-- 状态相关操作：与列表页口径一致 -->
+    <div class="admin-form__actions">
+      <form method="post" th:action="@{/admin/orders/{id}/ship(id=${order.id})}" th:if="${order.status == 'PAID'}">
+        <button type="submit" class="admin-btn admin-btn--primary">发货</button>
+      </form>
+      <form method="post" th:action="@{/admin/orders/{id}/complete(id=${order.id})}" th:if="${order.status == 'SHIPPED'}">
+        <button type="submit" class="admin-btn admin-btn--primary">确认完成</button>
+      </form>
+      <form method="post" th:action="@{/admin/orders/{id}/cancel(id=${order.id})}"
+            th:if="${order.status == 'PENDING_PAYMENT'}"
+            th:onsubmit="'return confirm(\'确定取消该订单吗？库存将恢复。\')'">
+        <button type="submit" class="admin-btn admin-btn--danger">取消订单</button>
+      </form>
+      <a class="admin-btn admin-btn--ghost" th:href="@{/admin/orders}">返回列表</a>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

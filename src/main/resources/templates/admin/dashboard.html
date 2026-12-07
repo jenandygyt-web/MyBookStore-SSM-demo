@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments/layout :: adminHead('看板')}">
+  <title>看板 · MyBookStore 管理后台</title>
+</head>
+<body>
+
+<div th:replace="~{admin/fragments/layout :: adminShell('dashboard')}">
+  <div id="admin-content">
+    <!-- 页头 -->
+    <div class="admin-page-head">
+      <div>
+        <h1>看板</h1>
+        <p>书店今日的经营概况，数据实时取自数据库。</p>
+      </div>
+    </div>
+
+    <!-- KPI 卡：金额无数据时由 COALESCE 兜底，渲染 ¥0.00 -->
+    <div class="admin-kpis">
+      <div class="admin-kpi">
+        <span class="admin-kpi__label">今日订单数</span>
+        <span class="admin-kpi__value" th:text="${view.todayOrders}">0</span>
+      </div>
+      <div class="admin-kpi">
+        <span class="admin-kpi__label">今日销售额</span>
+        <span class="admin-kpi__value"
+              th:text="${'¥' + #numbers.formatDecimal(view.todaySales, 1, 2)}">¥0.00</span>
+      </div>
+      <div class="admin-kpi">
+        <span class="admin-kpi__label">待发货（已支付）</span>
+        <span class="admin-kpi__value" th:text="${view.pendingShipment}">0</span>
+      </div>
+      <div class="admin-kpi">
+        <span class="admin-kpi__label">库存告警（&lt; 10）</span>
+        <span class="admin-kpi__value" th:text="${view.lowStockCount}">0</span>
+      </div>
+    </div>
+
+    <!-- 订单状态分布：五个合法状态全量展示，库中未出现的状态按 0 计 -->
+    <div class="admin-card">
+      <div class="admin-card__title">订单状态分布</div>
+      <div class="admin-status-grid">
+        <div class="admin-status-cell">
+          <span class="admin-badge admin-badge--warn">待支付</span>
+          <span class="admin-status-cell__count"
+                th:text="${view.statusCounts['PENDING_PAYMENT'] ?: 0}">0</span>
+        </div>
+        <div class="admin-status-cell">
+          <span class="admin-badge admin-badge--info">待发货</span>
+          <span class="admin-status-cell__count"
+                th:text="${view.statusCounts['PAID'] ?: 0}">0</span>
+        </div>
+        <div class="admin-status-cell">
+          <span class="admin-badge admin-badge--violet">已发货</span>
+          <span class="admin-status-cell__count"
+                th:text="${view.statusCounts['SHIPPED'] ?: 0}">0</span>
+        </div>
+        <div class="admin-status-cell">
+          <span class="admin-badge admin-badge--ok">已完成</span>
+          <span class="admin-status-cell__count"
+                th:text="${view.statusCounts['COMPLETED'] ?: 0}">0</span>
+        </div>
+        <div class="admin-status-cell">
+          <span class="admin-badge admin-badge--muted">已取消</span>
+          <span class="admin-status-cell__count"
+                th:text="${view.statusCounts['CANCELLED'] ?: 0}">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 两张小表：库存告警 + 最近订单 -->
+    <div class="admin-card">
+      <div class="admin-card__title">库存告警（stock &lt; 10）</div>
+      <div class="admin-table-wrap" th:if="${!#lists.isEmpty(view.lowStockProducts)}">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>商品</th>
+            <th>SKU</th>
+            <th>当前库存</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="p : ${view.lowStockProducts}">
+            <td th:text="${p.name}">商品名</td>
+            <td th:text="${p.sku}">SKU</td>
+            <td th:text="${p.stock}">0</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="admin-empty" th:if="${#lists.isEmpty(view.lowStockProducts)}">暂无库存告警商品。</div>
+    </div>
+
+    <div class="admin-card">
+      <div class="admin-card__title">最近订单</div>
+      <div class="admin-table-wrap" th:if="${!#lists.isEmpty(view.recentOrders)}">
+        <table class="admin-table">
+          <thead>
+          <tr>
+            <th>订单号</th>
+            <th>用户名</th>
+            <th>金额</th>
+            <th>状态</th>
+            <th>下单时间</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="o : ${view.recentOrders}">
+            <td th:text="${o.orderNo}">ORD-0001</td>
+            <td th:text="${o.username} ?: '—'">alice</td>
+            <td th:text="${'¥' + #numbers.formatDecimal(o.total, 1, 2)}">¥0.00</td>
+            <td>
+              <span class="admin-badge"
+                    th:classappend="${o.status == 'PENDING_PAYMENT'} ? 'admin-badge--warn'
+                        : (${o.status == 'PAID'} ? 'admin-badge--info'
+                        : (${o.status == 'SHIPPED'} ? 'admin-badge--violet'
+                        : (${o.status == 'COMPLETED'} ? 'admin-badge--ok' : 'admin-badge--muted')))"
+                    th:text="${T(org.csu.mybookstore.service.OrderStatus).textOf(o.status)}">状态</span>
+            </td>
+            <td th:text="${#temporals.format(o.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-08 10:00</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="admin-empty" th:if="${#lists.isEmpty(view.recentOrders)}">暂无订单。</div>
+    </div>
+  </div>
+</div>
+
+<footer th:replace="~{admin/fragments/layout :: adminFoot}"></footer>
+
+</body>
+</html>

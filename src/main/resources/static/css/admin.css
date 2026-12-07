@@ -1,0 +1,539 @@
+/* =====================================================================
+   MyBookStore 管理后台样式（独立于前台 bookstore.css）
+   配色沿用全站纸墨风格变量：朱砂主色、纸底、墨字。
+   所有列表页共用以下组件类，禁止页面内联样式重复造轮子：
+   admin-table / admin-btn / admin-badge / admin-pager / admin-filter /
+   admin-empty / admin-form / admin-field / admin-card / admin-page-head / admin-flash
+   ===================================================================== */
+
+:root {
+  --ink: #1b1813;
+  --ink-soft: #4a4238;
+  --muted: #857b6c;
+  --paper: #f6f1e6;
+  --card: #fffdf8;
+  --line: #e4dac8;
+  --accent: #9a3b2c;
+  --accent-2: #7d2c20;
+  --gold: #ab8148;
+  --green: #365247;
+  --serif: "Noto Serif SC", "Songti SC", serif;
+  --sans: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --shadow: 0 10px 30px rgba(27, 24, 19, .08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper, #f6f1e6);
+  color: var(--ink, #1b1813);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+a { color: var(--accent, #9a3b2c); text-decoration: none; }
+a:hover { color: var(--accent-2, #7d2c20); }
+
+/* ============ 后台骨架：侧栏 + 顶条 + 主区 ============ */
+
+.admin {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* 侧栏：深墨底 + 浅字，当前项朱砂高亮 */
+.admin-side {
+  width: 216px;
+  flex-shrink: 0;
+  background: var(--ink, #1b1813);
+  color: #d8cfbc;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.admin-side__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 20px;
+  border-bottom: 1px solid rgba(228, 218, 200, .12);
+  color: #fffdf8;
+}
+.admin-side__brand:hover { color: #fffdf8; }
+.admin-side__mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent, #9a3b2c);
+  color: #fffdf8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-weight: 700;
+}
+.admin-side__text { display: flex; flex-direction: column; line-height: 1.25; }
+.admin-side__text b { font-family: var(--serif); font-size: 15px; }
+.admin-side__text small { color: var(--muted, #857b6c); font-size: 11px; }
+
+.admin-nav { display: flex; flex-direction: column; padding: 12px 10px; }
+.admin-nav a {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: #d8cfbc;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.admin-nav a:hover { background: rgba(154, 59, 44, .25); color: #fffdf8; }
+.admin-nav a.is-active { background: var(--accent, #9a3b2c); color: #fffdf8; }
+
+.admin-side__foot {
+  margin-top: auto;
+  padding: 14px 20px;
+  border-top: 1px solid rgba(228, 218, 200, .12);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-side__foot a { color: #a89c84; font-size: 13px; }
+.admin-side__foot a:hover { color: #fffdf8; }
+
+/* 主区：顶条 + 内容，min-width:0 防止表格等宽内容把 flex 撑破 */
+.admin-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+.admin-top {
+  height: 56px;
+  flex-shrink: 0;
+  background: var(--card, #fffdf8);
+  border-bottom: 1px solid var(--line, #e4dac8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+}
+.admin-top__name {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft, #4a4238);
+}
+.admin-top__user { display: flex; align-items: center; gap: 10px; }
+.admin-top__who { color: var(--ink, #1b1813); font-weight: 600; }
+
+.admin-main { padding: 24px; }
+.admin-main > div { margin: 0 auto; max-width: 1280px; }
+
+.admin-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 24px;
+  color: var(--muted, #857b6c);
+  font-size: 12px;
+  border-top: 1px solid var(--line, #e4dac8);
+  background: var(--card, #fffdf8);
+}
+
+/* 窄屏（<1024px）：侧栏收起为顶部横排，可横向滚动，不出现横向溢出 */
+@media (max-width: 1023px) {
+  .admin { flex-direction: column; }
+  .admin-side {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: auto;
+    position: static;
+    overflow-x: auto;
+  }
+  .admin-side__brand { border-bottom: none; border-right: 1px solid rgba(228, 218, 200, .12); }
+  .admin-nav { flex-direction: row; padding: 8px 10px; }
+  .admin-nav a { white-space: nowrap; margin-bottom: 0; margin-right: 4px; }
+  .admin-side__foot { display: none; }
+  .admin-main { padding: 16px; }
+  .admin-top { padding: 0 16px; }
+}
+
+/* ============ 页头：标题 + 右侧主操作按钮（所有列表页统一结构第一块） ============ */
+
+.admin-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.admin-page-head h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  color: var(--ink, #1b1813);
+}
+.admin-page-head p { margin: 4px 0 0; color: var(--muted, #857b6c); font-size: 13px; }
+
+/* ============ 卡片容器 ============ */
+
+.admin-card {
+  background: var(--card, #fffdf8);
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+/* ============ 筛选区 ============ */
+
+.admin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  background: var(--card, #fffdf8);
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}
+.admin-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted, #857b6c);
+}
+.admin-filter input[type="text"],
+.admin-filter select {
+  min-width: 180px;
+  padding: 7px 10px;
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink, #1b1813);
+  font-size: 13px;
+}
+.admin-filter input:focus,
+.admin-filter select:focus { outline: none; border-color: var(--accent, #9a3b2c); }
+
+/* ============ 表格（表头/斑马纹/悬停，所有列表页复用） ============ */
+
+.admin-table-wrap { overflow-x: auto; }
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card, #fffdf8);
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.admin-table thead th {
+  background: #f3ecdd;
+  color: var(--ink-soft, #4a4238);
+  font-weight: 600;
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line, #e4dac8);
+  white-space: nowrap;
+}
+.admin-table tbody td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line, #e4dac8);
+  vertical-align: middle;
+}
+.admin-table tbody tr:nth-child(even) { background: #faf6ec; }
+.admin-table tbody tr:hover { background: #f4edda; }
+.admin-table tbody tr:last-child td { border-bottom: none; }
+.admin-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.admin-table .row-actions { white-space: nowrap; }
+.admin-table .row-actions form { display: inline; }
+
+/* 分类列表层级：二级名称缩进 + 「└」前缀符号 */
+.admin-name-cell { display: inline-flex; align-items: center; gap: 6px; }
+.admin-name-cell--child { padding-left: 20px; }
+.admin-tree-mark { color: var(--muted, #857b6c); font-family: var(--serif); }
+
+/* ============ 按钮 ============ */
+
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 18px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  line-height: 1.4;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.admin-btn--primary { background: var(--accent, #9a3b2c); color: #fffdf8; }
+.admin-btn--primary:hover { background: var(--accent-2, #7d2c20); color: #fffdf8; }
+.admin-btn--danger { background: #b0322a; color: #fffdf8; }
+.admin-btn--danger:hover { background: #8f2822; color: #fffdf8; }
+.admin-btn--ghost {
+  background: transparent;
+  border-color: var(--line, #e4dac8);
+  color: var(--ink-soft, #4a4238);
+}
+.admin-btn--ghost:hover { border-color: var(--accent, #9a3b2c); color: var(--accent, #9a3b2c); }
+.admin-btn--sm { padding: 4px 10px; font-size: 12px; }
+.admin-btn[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* ============ 状态徽章：warn 橙 / info 蓝 / violet 紫 / ok 绿 / danger 红 / muted 灰 ============ */
+
+.admin-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.admin-badge--warn { background: #fdf3e0; color: #b26a00; }        /* 待支付：橙 */
+.admin-badge--info { background: #e8f1f9; color: #2f5d8a; }        /* 待发货 PAID：蓝 */
+.admin-badge--violet { background: #efe9f6; color: #6a4f93; }      /* 已发货：紫（D4 订单状态需要） */
+.admin-badge--ok { background: #e6eee9; color: var(--green, #365247); }   /* 已完成/启用：绿 */
+.admin-badge--danger { background: #f7e3e0; color: var(--accent, #9a3b2c); } /* 管理员/禁用：朱砂 */
+.admin-badge--muted { background: #efece4; color: var(--muted, #857b6c); }   /* 已取消/普通用户：灰 */
+
+/* ============ 分页（沿用前台上一页/页码/下一页的交互，样式走后台组件） ============ */
+
+.admin-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.admin-pager a {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 6px;
+  background: var(--card, #fffdf8);
+  color: var(--ink-soft, #4a4238);
+  font-size: 13px;
+}
+.admin-pager a:hover { border-color: var(--accent, #9a3b2c); color: var(--accent, #9a3b2c); }
+.admin-pager a.is-active { background: var(--accent, #9a3b2c); border-color: var(--accent, #9a3b2c); color: #fffdf8; }
+.admin-pager .admin-pager__total { margin-left: auto; color: var(--muted, #857b6c); font-size: 12px; }
+
+/* ============ 空状态 ============ */
+
+.admin-empty {
+  padding: 48px 20px;
+  text-align: center;
+  color: var(--muted, #857b6c);
+  border: 1px dashed var(--line, #e4dac8);
+  border-radius: 10px;
+  background: var(--card, #fffdf8);
+  font-size: 14px;
+}
+
+/* ============ 表单 ============ */
+
+.admin-form {
+  max-width: 680px;
+  background: var(--card, #fffdf8);
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+.admin-field { margin-bottom: 16px; }
+.admin-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--ink-soft, #4a4238);
+  font-weight: 600;
+}
+.admin-field label small { color: var(--muted, #857b6c); font-weight: 400; }
+.admin-field input[type="text"],
+.admin-field input[type="number"],
+.admin-field input[type="email"],
+.admin-field select,
+.admin-field textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink, #1b1813);
+  font-size: 14px;
+  font-family: inherit;
+}
+.admin-field input:focus,
+.admin-field select:focus,
+.admin-field textarea:focus { outline: none; border-color: var(--accent, #9a3b2c); }
+.admin-field input[readonly] { background: #f6f1e6; color: var(--muted, #857b6c); }
+.admin-field .admin-field__error { color: #b0322a; font-size: 12px; margin-top: 4px; }
+.admin-field .admin-field__hint { color: var(--muted, #857b6c); font-size: 12px; margin-top: 4px; }
+.admin-form__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line, #e4dac8);
+}
+
+/* ============ flash 提示条（msg 绿 / error 红，PRG 回跳后展示） ============ */
+
+.admin-flash {
+  padding: 10px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.admin-flash--ok { background: #e6eee9; color: var(--green, #365247); border: 1px solid #c4d8cc; }
+.admin-flash--danger { background: #f7e3e0; color: #8f2822; border: 1px solid #ecc5c0; }
+
+/* ============ 商品列表专用：封面缩略图 + 行内改库存 ============ */
+
+/* 封面缩略图：底下一层是书名色块，img 覆盖其上；
+   没有真实封面（cover_image 为空或含 logo.png 占位）时不渲染 img，直接露出色块；
+   img 加载失败时 onerror 移除自身，同样回退到色块，不会出现破图。 */
+.admin-cover {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 46px;
+  border-radius: 4px;
+  background: #d9cbb0;
+  color: #fffdf8;
+  font-family: var(--serif);
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.admin-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 书名下方次要信息（SKU / 作者）小字 */
+.admin-cell-sub { color: var(--muted, #857b6c); font-size: 12px; line-height: 1.5; }
+
+/* 行内改库存：输入框 + 按钮一行 */
+.stock-form { display: inline-flex; gap: 4px; align-items: center; }
+.stock-input {
+  width: 64px;
+  padding: 4px 6px;
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.stock-input:focus { outline: none; border-color: var(--accent, #9a3b2c); }
+
+/* 库存告急（<10）红字提示，与前台缺货语义一致 */
+.stock-low { color: #b0322a; font-weight: 700; }
+
+/* ============ 详情页布局（订单详情等）：标签-值两行小格 + 卡片标题 + 金额汇总 ============ */
+
+.admin-card__title {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink, #1b1813);
+}
+
+.admin-detail-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+}
+.admin-detail-grid + .admin-detail-grid { margin-top: 14px; }
+
+.admin-detail-cell { display: flex; flex-direction: column; gap: 2px; }
+.admin-detail-label { color: var(--muted, #857b6c); font-size: 12px; }
+
+/* 订单金额汇总：靠右对齐，合计用朱砂强调 */
+.admin-total {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, #e4dac8);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ink-soft, #4a4238);
+}
+.admin-total b { font-family: var(--serif); font-size: 18px; color: var(--accent, #9a3b2c); }
+
+/* ============ KPI 卡片栅格（看板页用） ============ */
+
+.admin-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.admin-kpi {
+  background: var(--card, #fffdf8);
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-kpi__label { color: var(--muted, #857b6c); font-size: 13px; }
+.admin-kpi__value {
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink, #1b1813);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1023px) {
+  .admin-kpis { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* 看板：订单状态分布（五个徽章 + 计数） */
+.admin-status-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+}
+.admin-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border: 1px solid var(--line, #e4dac8);
+  border-radius: 8px;
+  background: var(--bg, #f6f1e7);
+}
+.admin-status-cell__count {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink, #1b1813);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1023px) {
+  .admin-status-grid { grid-template-columns: repeat(2, 1fr); }
+}

@@ -23,6 +23,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -99,5 +101,93 @@ class UserServiceTest {
         assertThatThrownBy(() -> userService.findByUsername("alice"))
                 .isInstanceOf(DataAccessResourceFailureException.class)
                 .isSameAs(failure);
+    }
+
+    // ==================== 后台用户管理守卫 ====================
+
+    @Test
+    @DisplayName("禁用账号：管理员禁用自己时拒绝，不执行 UPDATE")
+    void adminUpdateStatus_disableSelf_throwsIllegalArgumentException() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 1, 1));
+
+        assertThatThrownBy(() -> userService.adminUpdateStatus(7L, 7L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("不能禁用自己的账号");
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("禁用账号：目标是最后一个启用管理员时拒绝，不执行 UPDATE")
+    void adminUpdateStatus_lastEnabledAdmin_throwsIllegalArgumentException() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 1, 1));
+        // 除 7 号外没有其他启用管理员
+        when(userMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+
+        assertThatThrownBy(() -> userService.adminUpdateStatus(1L, 7L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("系统至少保留一名可用管理员");
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("禁用账号：目标只是普通用户时正常执行 UPDATE")
+    void adminUpdateStatus_plainUser_succeeds() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 0, 1));
+
+        userService.adminUpdateStatus(1L, 7L, false);
+
+        verify(userMapper).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("调整角色：取消自己的管理员时拒绝，不执行 UPDATE")
+    void adminUpdateRole_demoteSelf_throwsIllegalArgumentException() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 1, 1));
+
+        assertThatThrownBy(() -> userService.adminUpdateRole(7L, 7L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("不能取消自己的管理员权限");
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("调整角色：目标是最后一个启用管理员时拒绝，不执行 UPDATE")
+    void adminUpdateRole_lastEnabledAdmin_throwsIllegalArgumentException() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 1, 1));
+        when(userMapper.selectCount(any(Wrapper.class))).thenReturn(0L);
+
+        assertThatThrownBy(() -> userService.adminUpdateRole(1L, 7L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("系统至少保留一名可用管理员");
+        verify(userMapper, never()).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("调整角色：普通用户设为管理员时正常执行 UPDATE")
+    void adminUpdateRole_promoteUser_succeeds() {
+        when(userMapper.selectById(7L)).thenReturn(user(7L, 0, 1));
+
+        userService.adminUpdateRole(1L, 7L, true);
+
+        verify(userMapper).updateById(any(User.class));
+    }
+
+    @Test
+    @DisplayName("用户不存在时拒绝操作")
+    void adminUpdateStatus_userMissing_throwsIllegalArgumentException() {
+        when(userMapper.selectById(99L)).thenReturn(null);
+
+        assertThatThrownBy(() -> userService.adminUpdateStatus(1L, 99L, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("用户不存在");
+    }
+
+    /** 构造用户：isAdmin / status 均为 1=是 0=否。 */
+    private static User user(Long id, Integer isAdmin, Integer status) {
+        User user = new User();
+        user.setId(id);
+        user.setIsAdmin(isAdmin);
+        user.setStatus(status);
+        return user;
     }
 }

@@ -48,4 +48,39 @@ public interface OrderMapper extends BaseMapper<Order> {
                         @Param("userId") Long userId,
                         @Param("cancelledAt") LocalDateTime cancelledAt);
 
+    /**
+     * 管理员发货：仅 PAID → SHIPPED，shipped_at 一次写入。
+     * PAID 订单的 payment 三字段已由 M5 支付写入（order_check_4），这里只改状态与发货时间，
+     * order_check_6 要求 SHIPPED 必带 shipped_at、order_check_8 要求 shipped_at >= paid_at，一条 UPDATE 同时满足。
+     */
+    @Update("""
+            UPDATE `order`
+            SET status = 'SHIPPED', shipped_at = #{shippedAt}
+            WHERE id = #{orderId} AND status = 'PAID'
+            """)
+    int shipIfPaid(@Param("orderId") Long orderId, @Param("shippedAt") LocalDateTime shippedAt);
+
+    /**
+     * 管理员确认完成：仅 SHIPPED → COMPLETED，completed_at 一次写入。
+     * order_check_7 要求 COMPLETED 必带 completed_at、order_check_8 要求 completed_at >= shipped_at，同一条 UPDATE 满足。
+     */
+    @Update("""
+            UPDATE `order`
+            SET status = 'COMPLETED', completed_at = #{completedAt}
+            WHERE id = #{orderId} AND status = 'SHIPPED'
+            """)
+    int completeIfShipped(@Param("orderId") Long orderId, @Param("completedAt") LocalDateTime completedAt);
+
+    /**
+     * 管理员取消：仅 PENDING_PAYMENT → CANCELLED，cancelled_at 一次写入，不限下单人（与前台 cancelIfPending 的区别）。
+     * PENDING_PAYMENT 的 payment 三字段本就为 NULL，转 CANCELLED 不触碰 order_check_4；
+     * 影响行数 0 时调用方不回补库存，防止与用户自行取消并发时库存被重复加回。
+     */
+    @Update("""
+            UPDATE `order`
+            SET status = 'CANCELLED', cancelled_at = #{cancelledAt}
+            WHERE id = #{orderId} AND status = 'PENDING_PAYMENT'
+            """)
+    int cancelIfPendingByAdmin(@Param("orderId") Long orderId, @Param("cancelledAt") LocalDateTime cancelledAt);
+
 }

@@ -22,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -38,6 +39,9 @@ public class OrderService {
 
     /** 订单列表每页条数 */
     private static final int PAGE_SIZE = 5;
+
+    /** 后台订单列表每页条数 */
+    private static final int ADMIN_PAGE_SIZE = 10;
 
     private final OrderMapper orderMapper;
 
@@ -194,7 +198,15 @@ public class OrderService {
         if (order == null) {
             throw new NoSuchElementException("订单不存在");
         }
-        List<OrderItem> items = itemsOf(List.of(orderId)).getOrDefault(orderId, List.of());
+        return toDetailView(order);
+    }
+
+    /**
+     * 订单详情视图组装：前台（带归属）与后台（管理员看任意单）共用同一套字段拼装，
+     * 只有查询入口不同，避免两份视图逻辑漂移。
+     */
+    private OrderDetailView toDetailView(Order order) {
+        List<OrderItem> items = itemsOf(List.of(order.getId())).getOrDefault(order.getId(), List.of());
         BigDecimal subtotal = items.stream()
                 .map(OrderItem::getLineAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -220,6 +232,88 @@ public class OrderService {
                 order.getShippedAt(),
                 order.getCompletedAt(),
                 items);
+    }
+
+    // ==================== 后台订单管理 ====================
+
+    /**
+     * 后台订单分页：keyword 模糊匹配订单号/收货人/手机号；
+     * status 为 null / all / 非法值时一律不加状态条件（按「全部」处理），防手改 URL 报错。
+     * 管理员要看全部状态（含 CANCELLED），与前台 page 的差异只在无 user_id 过滤。
+     */
+    public Page<Order> adminPage(String keyword, String status, int pageNo) {
+        LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
+                .orderByDesc(Order::getCreatedAt)
+                .orderByDesc(Order::getId);
+        if (keyword != null && !keyword.isBlank()) {
+            String kw = keyword.trim();
+            wrapper.and(w -> w.like(Order::getOrderNo, kw)
+                    .or().like(Order::getReceiverName, kw)
+                    .or().like(Order::getReceiverPhone, kw));
+        }
+        if (status != null && !status.isBlank() && !"all".equals(status) && OrderStatus.isValid(status)) {
+            wrapper.eq(Order::getStatus, status);
+        }
+        return orderMapper.selectPage(new Page<>(Math.max(1, pageNo), ADMIN_PAGE_SIZE), wrapper);
+    }
+
+    /** 按 id 查订单（不做归属过滤），供后台详情页先取 userId 展示下单人。 */
+    public Optional<Order> findById(Long orderId) {
+        if (orderId == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(orderMapper.selectById(orderId));
+    }
+
+    /** 管理员订单详情：不带归属过滤，视图组装与前台 detail 共用。 */
+    public OrderDetailView adminDetail(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new NoSuchElementException("订单不存在");
+        }
+        return toDetailView(order);
+    }
+
+    /** 管理员发货：仅待发货（PAID）订单，条件 UPDATE 一次改状态与发货时间。 */
+    public void adminShip(Long orderId) {
+        requireOrderExists(orderId);
+        if (orderMapper.shipIfPaid(orderId, LocalDateTime.now()) != 1) {
+            throw new IllegalArgumentException("仅待发货订单可以发货");
+        }
+    }
+
+    /** 管理员确认完成：仅已发货（SHIPPED）订单，条件 UPDATE 一次改状态与完成时间。 */
+    public void adminComplete(Long orderId) {
+        requireOrderExists(orderId);
+        if (orderMapper.completeIfShipped(orderId, LocalDateTime.now()) != 1) {
+            throw new IllegalArgumentException("仅已发货订单可以确认完成");
+        }
+    }
+
+    /**
+     * 管理员取消：仅待支付（PENDING_PAYMENT）订单。
+     * 与前台 cancel 共用回补策略：明细按 productId 升序回补，与下单扣减顺序一致；
+     * 条件 UPDATE 返回 0 时拒绝回补，防止与用户自行取消并发时库存被重复加回。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void adminCancel(Long orderId) {
+        requireOrderExists(orderId);
+        List<OrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrderItem>()
+                .eq(OrderItem::getOrderId, orderId)
+                .orderByAsc(OrderItem::getProductId));
+        if (orderMapper.cancelIfPendingByAdmin(orderId, LocalDateTime.now()) != 1) {
+            throw new IllegalArgumentException("仅待支付订单可以取消");
+        }
+        for (OrderItem item : items) {
+            orderMapper.restoreStock(item.getProductId(), item.getQuantity());
+        }
+    }
+
+    /** 订单必须存在，否则抛 NoSuchElementException（Controller 转 404）。 */
+    private void requireOrderExists(Long orderId) {
+        if (orderId == null || orderMapper.selectById(orderId) == null) {
+            throw new NoSuchElementException("订单不存在");
+        }
     }
 
     /** 行小计 = 单价 × 数量，四舍五入到分（order_item 要求与 unit_price × quantity 精确相等）。 */

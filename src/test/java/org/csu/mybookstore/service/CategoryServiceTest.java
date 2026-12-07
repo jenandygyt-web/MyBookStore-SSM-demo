@@ -9,6 +9,7 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.csu.mybookstore.dto.CategoryNavigation;
 import org.csu.mybookstore.entity.Category;
 import org.csu.mybookstore.mapper.CategoryMapper;
+import org.csu.mybookstore.mapper.ProductMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +40,9 @@ class CategoryServiceTest {
     @Mock
     private CategoryMapper categoryMapper;
 
+    @Mock
+    private ProductMapper productMapper;
+
     private CategoryService categoryService;
 
     /**
@@ -56,7 +60,7 @@ class CategoryServiceTest {
 
     @BeforeEach
     void setUp() {
-        categoryService = new CategoryService(categoryMapper);
+        categoryService = new CategoryService(categoryMapper, productMapper);
     }
 
     @Test

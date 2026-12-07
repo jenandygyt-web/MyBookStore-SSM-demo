@@ -50,7 +50,8 @@ public class LoginInterceptor implements HandlerInterceptor {
         return true;
     }
 
-    private static void redirectToLogin(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    /** 包级可见：AdminInterceptor 复用同一套「未登录 → 登录页 + 回跳地址」逻辑，避免复制粘贴两份。 */
+    static void redirectToLogin(HttpServletRequest request, HttpServletResponse response) throws IOException {
         String target = request.getRequestURI();
         if (request.getQueryString() != null && !request.getQueryString().isBlank()) {
             target = target + "?" + request.getQueryString();
